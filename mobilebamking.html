@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Easy Pay</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700;800&display=swap');
+        * { transition: all 0.2s ease; }
+        body { font-family: 'Poppins', sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1a2332 100%); height: 100vh; overflow: hidden; margin: 0; }
+        .app-container { height: 100vh; display: flex; flex-direction: column; }
+        .top-bar { background: linear-gradient(90deg, #1e2937 0%, #263d52 100%); padding: 16px 24px; color: white; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #22d3ee; box-shadow: 0 4px 20px rgba(34,211,238,0.15); flex-shrink: 0; }
+        .main-content { flex: 1; overflow-y: auto; background: #0f172a; padding: 24px; }
+        .bottom-nav { background: linear-gradient(90deg, #1e2937 0%, #263d52 100%); padding: 12px 0; border-top: 2px solid #22d3ee; display: flex; justify-content: space-around; align-items: center; flex-shrink: 0; }
+        .nav-item { color: #94a3b8; display: flex; flex-direction: column; align-items: center; font-size: 12px; font-weight: 600; cursor: pointer; padding: 8px 16px; border-radius: 12px; }
+        .nav-item.active { color: #22d3ee; background: rgba(34,211,238,0.1); box-shadow: 0 0 20px rgba(34,211,238,0.3); }
+        .screen { display: none; }
+        .screen.active { display: block; animation: fadeIn 0.4s ease; }
+        @keyframes toastPop { 0% { transform: translateX(-50%) translateY(20px); opacity: 0; } 100% { transform: translateX(-50%) translateY(0); opacity: 1; } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .login-container { height: 100vh; background: linear-gradient(135deg, #0f172a 0%, #1e2937 100%); display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .login-card { background: linear-gradient(135deg, #1e2937 0%, #263d52 100%); border-radius: 30px; padding: 40px 30px; width: 100%; max-width: 380px; box-shadow: 0 20px 60px rgba(34,211,238,0.2); border: 2px solid #22d3ee; }
+        .login-header { text-align: center; margin-bottom: 36px; }
+        .login-header .logo { width: 70px; height: 70px; background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 16px; box-shadow: 0 8px 25px rgba(34,211,238,0.3); }
+        .login-header h1 { color: #22d3ee; font-size: 28px; font-weight: 800; margin: 0; }
+        .login-header p { color: #94a3b8; font-size: 14px; margin: 8px 0 0; }
+        .app-input { width: 100%; background: rgba(255,255,255,0.05); border: 2px solid #334155; border-radius: 14px; padding: 13px 16px; color: #e2e8f0; font-size: 15px; font-family: 'Inter', sans-serif; box-sizing: border-box; }
+        .app-input:focus { outline: none; border-color: #22d3ee; box-shadow: 0 0 0 3px rgba(34,211,238,0.2); background: rgba(34,211,238,0.05); color: #22d3ee; }
+        .app-input::placeholder { color: #64748b; }
+        .app-input.login-spacing { margin: 10px 0; }
+        .login-btn { width: 100%; background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); color: #0f172a; border: none; border-radius: 14px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 18px; font-family: 'Poppins', sans-serif; box-shadow: 0 8px 25px rgba(34,211,238,0.3); }
+        .login-btn:hover { background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); transform: translateY(-2px); }
+        .hidden { display: none !important; }
+        .role-selector { display: flex; gap: 12px; margin-bottom: 20px; }
+        .role-btn { flex: 1; padding: 11px; border: 2px solid #334155; background: transparent; color: #94a3b8; border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 13px; }
+        .role-btn.active { border-color: #22d3ee; background: rgba(34,211,238,0.1); color: #22d3ee; box-shadow: 0 0 15px rgba(34,211,238,0.2); }
+        .transaction-item { background: linear-gradient(135deg, #334155 0%, #1f2937 100%); padding: 14px 16px; border-radius: 14px; margin: 8px 0; border-left: 4px solid #22d3ee; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .transaction-item:hover { transform: translateX(4px); box-shadow: 0 4px 15px rgba(34,211,238,0.2); }
+        .transaction-item.debit { border-left-color: #ef4444; }
+        .transaction-item.credit { border-left-color: #10b981; }
+        .transaction-info { flex: 1; }
+        .transaction-info p:first-child { color: #22d3ee; font-weight: 700; margin: 0; font-size: 14px; }
+        .transaction-info p:last-child { color: #94a3b8; font-size: 12px; margin: 3px 0 0; }
+        .transaction-amount { font-weight: 700; font-size: 14px; }
+        .transaction-amount.debit { color: #ef4444; }
+        .transaction-amount.credit { color: #10b981; }
+        .send-option { background: linear-gradient(135deg, #334155 0%, #1f2937 100%); border: 2px solid #475569; padding: 14px 16px; border-radius: 12px; margin: 8px 0; cursor: pointer; color: #e2e8f0; font-weight: 600; }
+        .send-option:hover, .send-option.selected { border-color: #22d3ee; background: rgba(34,211,238,0.15); color: #22d3ee; box-shadow: 0 0 15px rgba(34,211,238,0.3); }
+        .notification-badge { position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; font-size: 10px; font-weight: 700; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .back-btn { background: linear-gradient(135deg, #334155 0%, #1f2937 100%); border: 2px solid #475569; color: #22d3ee; padding: 10px 16px; border-radius: 12px; cursor: pointer; font-weight: 600; margin-bottom: 16px; }
+        .back-btn:hover { border-color: #22d3ee; box-shadow: 0 0 15px rgba(34,211,238,0.3); }
+        .receipt-modal, .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.75); z-index: 1000; align-items: center; justify-content: center; }
+        .receipt-modal.active, .modal.active { display: flex; }
+        .modal { z-index: 1001; }
+        .receipt-content, .modal-content { background: linear-gradient(135deg, #1e2937 0%, #263d52 100%); border-radius: 28px; padding: 36px; max-width: 440px; width: 92%; border: 2px solid #22d3ee; box-shadow: 0 20px 60px rgba(34,211,238,0.25); max-height: 90vh; overflow-y: auto; }
+        .receipt-header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #22d3ee; padding-bottom: 18px; }
+        .receipt-header h2 { color: #22d3ee; font-size: 22px; margin: 0; }
+        .receipt-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #334155; color: #e2e8f0; font-size: 14px; }
+        .receipt-row strong { color: #22d3ee; }
+        .receipt-total { display: flex; justify-content: space-between; padding: 14px; background: rgba(34,211,238,0.1); border-radius: 12px; margin-top: 18px; }
+        .receipt-total strong { color: #10b981; font-size: 18px; }
+        .receipt-buttons, .modal-buttons { display: flex; gap: 12px; margin-top: 18px; }
+        .receipt-btn, .modal-btn { flex: 1; padding: 12px; border: none; border-radius: 12px; cursor: pointer; font-weight: 700; font-family: 'Poppins', sans-serif; }
+        .receipt-btn-close, .modal-btn-cancel { background: #475569; color: #e2e8f0; }
+        .receipt-btn-close:hover, .modal-btn-cancel:hover { background: #64748b; }
+        .receipt-btn-print, .modal-btn-confirm { background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); color: #0f172a; }
+        .receipt-btn-print:hover, .modal-btn-confirm:hover { box-shadow: 0 0 20px rgba(34,211,238,0.4); }
+        .modal-header { text-align: center; margin-bottom: 24px; }
+        .modal-header h2 { color: #22d3ee; font-size: 22px; margin: 0; }
+        .modal-header p { color: #94a3b8; font-size: 13px; margin: 8px 0 0; }
+        .code-display { background: rgba(34,211,238,0.1); border: 2px solid #22d3ee; border-radius: 14px; padding: 20px; text-align: center; margin: 20px 0; }
+        .code-display p { color: #94a3b8; font-size: 12px; margin: 0 0 10px; }
+        .code-display .code { font-size: 28px; font-weight: 800; color: #10b981; letter-spacing: 4px; font-family: 'Courier New', monospace; }
+        .copy-btn { background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); color: #0f172a; border: none; border-radius: 12px; padding: 10px 20px; cursor: pointer; font-weight: 700; margin-top: 10px; }
+        .export-btn { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; border-radius: 12px; padding: 11px 20px; cursor: pointer; font-weight: 700; }
+        .export-btn:hover { box-shadow: 0 0 20px rgba(16,185,129,0.4); transform: translateY(-2px); }
+        .register-link, .login-link { text-align: center; margin-top: 14px; color: #94a3b8; font-size: 13px; }
+        .register-link a, .login-link a { color: #22d3ee; cursor: pointer; font-weight: 700; text-decoration: none; }
+        .register-link a:hover, .login-link a:hover { text-decoration: underline; }
+        .register-container { height: 100vh; background: linear-gradient(135deg, #0f172a 0%, #1e2937 100%); display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+        .register-card { background: linear-gradient(135deg, #1e2937 0%, #263d52 100%); border-radius: 30px; padding: 36px 28px; width: 100%; max-width: 420px; box-shadow: 0 20px 60px rgba(34,211,238,0.2); border: 2px solid #22d3ee; }
+        .register-header { text-align: center; margin-bottom: 24px; }
+        .register-header .logo { width: 64px; height: 64px; background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 28px; margin: 0 auto 14px; box-shadow: 0 8px 25px rgba(34,211,238,0.3); }
+        .register-header h1 { color: #22d3ee; font-size: 26px; font-weight: 800; margin: 0; }
+        .register-header p { color: #94a3b8; font-size: 13px; margin: 6px 0 0; }
+        .form-group { margin-bottom: 10px; }
+        .form-group label { display: block; color: #22d3ee; font-size: 11px; font-weight: 700; margin-bottom: 5px; letter-spacing: 0.5px; }
+        .register-btn { width: 100%; background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); color: #0f172a; border: none; border-radius: 14px; padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 16px; font-family: 'Poppins', sans-serif; box-shadow: 0 8px 25px rgba(34,211,238,0.3); }
+        .register-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 35px rgba(34,211,238,0.4); }
+        .password-strength { margin-top: 6px; padding: 7px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; }
+        .password-strength.weak   { background: rgba(239,68,68,0.15);   color: #ef4444; }
+        .password-strength.medium { background: rgba(234,179,8,0.15);   color: #eab308; }
+        .password-strength.strong { background: rgba(16,185,129,0.15);  color: #10b981; }
+        .error-message   { color: #ef4444; font-size: 11px; margin-top: 3px; display: block; }
+        .success-message { color: #10b981; font-size: 11px; margin-top: 3px; }
+
+        /* Bill category cards */
+        .bill-category-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; }
+        .bill-cat-btn { background: linear-gradient(135deg, #334155 0%, #1f2937 100%); border: 2px solid #475569; color: #e2e8f0; padding: 14px 8px; border-radius: 14px; cursor: pointer; font-weight: 700; font-size: 12px; text-align: center; line-height: 1.4; }
+        .bill-cat-btn:hover, .bill-cat-btn.active { border-color: #22d3ee; background: rgba(34,211,238,0.15); color: #22d3ee; box-shadow: 0 0 18px rgba(34,211,238,0.25); transform: translateY(-2px); }
+        .bill-cat-btn .emoji { font-size: 22px; display: block; margin-bottom: 4px; }
+        /* Child bill categories use pink accent */
+        #screen-child-pay .bill-cat-btn:hover,
+        #screen-child-pay .bill-cat-btn.active { border-color: #f472b6; background: rgba(244,114,182,0.15); color: #f472b6; box-shadow: 0 0 18px rgba(244,114,182,0.25); }
+
+        /* Deposit modal special */
+        .deposit-input-wrap { display: flex; align-items: center; background: rgba(16,185,129,0.08); border: 2px solid #10b981; border-radius: 16px; padding: 16px 20px; margin: 20px 0; }
+        .deposit-input-wrap span { font-size: 28px; font-weight: 800; color: #10b981; margin-right: 8px; }
+        .deposit-input-wrap input { background: transparent; border: none; outline: none; font-size: 36px; font-weight: 800; color: #10b981; width: 100%; font-family: 'Poppins', sans-serif; }
+        .deposit-input-wrap input::placeholder { color: rgba(16,185,129,0.35); }
+        .deposit-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
+        .deposit-preset { background: rgba(16,185,129,0.1); border: 2px solid rgba(16,185,129,0.3); color: #10b981; border-radius: 10px; padding: 10px; font-weight: 700; font-size: 13px; cursor: pointer; text-align: center; }
+        .deposit-preset:hover { background: rgba(16,185,129,0.2); border-color: #10b981; }
+
+        /* Send — number-only field */
+        .send-number-field { background: transparent; border: none; border-bottom: 2px solid #22d3ee; outline: none; width: 100%; color: #22d3ee; font-size: 18px; font-weight: 700; padding: 12px 0; font-family: 'Poppins', sans-serif; }
+        .send-number-field::placeholder { color: #475569; font-weight: 400; }
+
+        /* Bill payment form */
+        .bill-form { background: linear-gradient(135deg, #1e2937 0%, #263d52 100%); border: 2px solid #22d3ee; border-radius: 20px; padding: 24px; margin-top: 16px; animation: fadeIn 0.3s ease; }
+        .bill-form.child-form { border-color: #f472b6; }
+        .bill-form-label { color: #22d3ee; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; display: block; margin-bottom: 6px; }
+        .bill-form.child-form .bill-form-label { color: #f472b6; }
+        .bill-form-input { width: 100%; background: rgba(255,255,255,0.04); border: 2px solid #334155; border-radius: 12px; padding: 12px 14px; color: #e2e8f0; font-size: 14px; font-family: 'Inter', sans-serif; box-sizing: border-box; margin-bottom: 14px; }
+        .bill-form-input:focus { outline: none; border-color: #22d3ee; background: rgba(34,211,238,0.05); color: #22d3ee; }
+        .bill-form.child-form .bill-form-input:focus { border-color: #f472b6; background: rgba(244,114,182,0.05); color: #f472b6; }
+        .bill-form-input::placeholder { color: #475569; }
+
+        /* Linked children */
+        .linked-child-card { background: linear-gradient(135deg, #1e2d1e 0%, #1a2d2a 100%); border: 1px solid rgba(167,139,250,0.4); border-radius: 12px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="login-page" class="login-container">
+    <div class="login-card">
+        <div class="login-header">
+            <div class="logo">💰</div>
+            <h1>Easy Pay</h1>
+            <p>Smart Banking Made Simple</p>
+        </div>
+        <div class="role-selector">
+            <button class="role-btn active" onclick="selectRole('parent', this)">👨‍👩‍👧 Parent</button>
+            <button class="role-btn" onclick="selectRole('child', this)">👶 Child</button>
+        </div>
+        <input id="login-username" class="app-input login-spacing" type="text" placeholder="Username">
+        <input id="login-password" class="app-input login-spacing" type="password" placeholder="Password">
+        <button class="login-btn" onclick="loginUser()">Login</button>
+        <div class="register-link">Don't have an account? <a onclick="switchToRegister()">Register here</a></div>
+    </div>
+</div>
+
+<!-- REGISTER PAGE -->
+<div id="register-page" class="register-container hidden">
+    <div class="register-card">
+        <div class="register-header">
+            <div class="logo">💰</div>
+            <h1>Create Account</h1>
+            <p>Join Easy Pay Today</p>
+        </div>
+        <div class="role-selector">
+            <button class="role-btn active" onclick="selectRegisterRole('parent', this)">👨‍👩‍👧 Parent</button>
+            <button class="role-btn" onclick="selectRegisterRole('child', this)">👶 Child</button>
+        </div>
+        <div class="form-group">
+            <label>FULL NAME</label>
+            <input id="register-fullname" class="app-input" type="text" placeholder="Enter your full name">
+            <span class="error-message" id="fullname-error"></span>
+        </div>
+        <div class="form-group">
+            <label>EMAIL ADDRESS</label>
+            <input id="register-email" class="app-input" type="email" placeholder="Enter your email">
+            <span class="error-message" id="email-error"></span>
+        </div>
+        <div class="form-group">
+            <label>USERNAME</label>
+            <input id="register-username" class="app-input" type="text" placeholder="Choose a username">
+            <span class="error-message" id="username-error"></span>
+        </div>
+        <div class="form-group">
+            <label>PHONE NUMBER</label>
+            <input id="register-phone" class="app-input" type="tel" placeholder="+977-98XXXXXXXXX">
+            <span class="error-message" id="phone-error"></span>
+        </div>
+        <div class="form-group">
+            <label>PASSWORD</label>
+            <input id="register-password" class="app-input" type="password" placeholder="Create a strong password" oninput="checkPasswordStrength()">
+            <div id="password-strength" class="password-strength" style="display:none;"></div>
+            <span class="error-message" id="password-error"></span>
+        </div>
+        <div class="form-group">
+            <label>CONFIRM PASSWORD</label>
+            <input id="register-confirm-password" class="app-input" type="password" placeholder="Confirm your password">
+            <span class="error-message" id="confirm-password-error"></span>
+        </div>
+        <button class="register-btn" onclick="registerUser()">Create Account</button>
+        <div class="login-link">Already have an account? <a onclick="switchToLogin()">Login here</a></div>
+    </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app-container" class="app-container hidden">
+
+    <div class="top-bar">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl flex items-center justify-center text-xl">💰</div>
+            <div>
+                <h1 class="text-xl font-bold text-white">Easy Pay</h1>
+                <p class="text-xs text-cyan-300">Welcome back!</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <div onclick="openNotifications()" class="relative cursor-pointer text-xl">
+                🛎️
+                <div class="notification-badge" id="notification-count">0</div>
+            </div>
+            <div class="text-sm font-bold text-cyan-400" id="top-username">User</div>
+            <button onclick="logoutUser()" class="text-xs bg-gradient-to-r from-red-600 to-red-500 px-3 py-2 rounded-full font-bold text-white">Logout</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+
+        <!-- HOME -->
+        <div id="screen-home" class="screen active">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <p class="text-cyan-400 text-sm font-bold">Good day, <span id="home-username">User</span> 👋</p>
+                    <h2 class="text-4xl font-bold text-white mt-1" id="total-balance">Rs. 0<span class="text-2xl text-cyan-300">.00</span></h2>
+                </div>
+                <div id="role-badge"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-6" id="account-section"></div>
+            <div class="grid grid-cols-2 gap-3 mb-6" id="action-buttons"></div>
+            <div>
+                <div class="flex justify-between items-center mb-3">
+                    <p class="font-bold text-cyan-400">Recent Activity</p>
+                    <p onclick="switchToScreen('history')" class="text-cyan-400 text-xs cursor-pointer font-bold hover:text-cyan-300">See all →</p>
+                </div>
+                <div id="home-transactions"></div>
+            </div>
+        </div>
+
+        <!-- SEND MONEY -->
+        <div id="screen-send" class="screen">
+            <button class="back-btn" onclick="switchScreen(0)">← Back</button>
+            <h2 class="text-2xl font-bold text-white mb-5">💸 Send Money</h2>
+
+            <!-- FIX 3: Send type selector — field label + input updates on selection -->
+            <p class="text-cyan-400 font-bold mb-3 text-sm">Send Via:</p>
+            <div class="send-option" id="opt-phone" onclick="selectSendType('phone', this)">📱 Phone Number</div>
+            <div class="send-option" id="opt-account" onclick="selectSendType('account', this)">🏦 Bank Account Number</div>
+
+            <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-6 border-2 border-cyan-400 mt-5 mb-5">
+                <p class="text-xs text-cyan-300 font-bold mb-2" id="send-field-label">RECIPIENT PHONE NUMBER</p>
+                <!-- Numbers only input — enforced via JS oninput -->
+                <input id="send-to" type="tel" inputmode="numeric" placeholder="Enter numbers only"
+                       oninput="this.value=this.value.replace(/[^0-9]/,'')"
+                       class="send-number-field">
+                <div class="mt-6 flex items-center">
+                    <span class="text-3xl text-cyan-400 font-bold">Rs.</span>
+                    <input id="send-amount" type="number" step="0.01" value="1000"
+                           class="flex-1 bg-transparent outline-none text-4xl font-bold text-cyan-400 px-3">
+                </div>
+            </div>
+            <button onclick="sendMoney()"
+                    class="w-full py-4 bg-gradient-to-r from-cyan-400 to-blue-500 text-black font-bold text-base rounded-2xl hover:shadow-lg hover:shadow-cyan-400/40">
+                Send Securely • Instant ✓
+            </button>
+        </div>
+
+        <!-- PAY BILLS (Parent) -->
+        <!-- FIX 4: No random bill lists. User picks category, fills in their own details. -->
+        <div id="screen-pay" class="screen">
+            <button class="back-btn" onclick="switchScreen(0)">← Back</button>
+            <h2 class="text-2xl font-bold text-white mb-2">📄 Pay Bills</h2>
+            <p class="text-slate-400 text-sm mb-4">Select a bill category, then enter your account details.</p>
+
+            <div class="bill-category-grid">
+                <button class="bill-cat-btn" onclick="selectBillCat('Electricity', '⚡', this)"><span class="emoji">⚡</span>Electricity</button>
+                <button class="bill-cat-btn" onclick="selectBillCat('Internet', '📡', this)"><span class="emoji">📡</span>Internet</button>
+                <button class="bill-cat-btn" onclick="selectBillCat('Water', '💧', this)"><span class="emoji">💧</span>Water</button>
+                <button class="bill-cat-btn" onclick="selectBillCat('Mobile', '📱', this)"><span class="emoji">📱</span>Mobile</button>
+                <button class="bill-cat-btn" onclick="selectBillCat('Rent', '🏠', this)"><span class="emoji">🏠</span>Rent</button>
+                <button class="bill-cat-btn" onclick="selectBillCat('TV / Cable', '📺', this)"><span class="emoji">📺</span>TV / Cable</button>
+            </div>
+
+            <div id="bill-form-parent" class="hidden">
+                <div class="bill-form">
+                    <p id="bill-form-title" class="text-cyan-400 font-bold text-base mb-4">⚡ Electricity Payment</p>
+                    <label class="bill-form-label">CONSUMER / ACCOUNT NUMBER</label>
+                    <input id="bill-consumer-no" class="bill-form-input" type="tel" inputmode="numeric"
+                           placeholder="Enter account/consumer number"
+                           oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                    <label class="bill-form-label">AMOUNT (Rs.)</label>
+                    <input id="bill-amount" class="bill-form-input" type="number" step="0.01" placeholder="Enter amount to pay">
+                    <label class="bill-form-label">REMARKS (optional)</label>
+                    <input id="bill-remarks" class="bill-form-input" type="text" placeholder="e.g. March bill, Customer name…">
+                    <button onclick="payBillForm()"
+                            class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-emerald-500/40 mt-2">
+                        Pay Now ✓
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- HISTORY -->
+        <!-- FIX 5: No seeded fake history. Only real transactions shown. -->
+        <div id="screen-history" class="screen">
+            <button class="back-btn" onclick="switchScreen(0)">← Back</button>
+            <div class="flex justify-between items-center mb-5">
+                <h2 class="text-2xl font-bold text-white">📋 History</h2>
+                <button class="export-btn" onclick="exportToExcel()">📊 Export</button>
+            </div>
+            <div id="full-history"></div>
+        </div>
+
+        <!-- NOTIFICATIONS -->
+        <div id="screen-notifications" class="screen">
+            <button class="back-btn" onclick="switchScreen(0)">← Back</button>
+            <h2 class="text-2xl font-bold text-white mb-5">🔔 Notifications</h2>
+            <div id="notifications-list"></div>
+        </div>
+
+        <!-- CHILDREN REQUESTS (Parent) -->
+        <div id="screen-requests" class="screen">
+            <button class="back-btn" onclick="switchScreen(0)">← Back</button>
+            <h2 class="text-2xl font-bold text-white mb-5">👶 Children Requests</h2>
+            <div id="requests-list"></div>
+        </div>
+
+        <!-- LINK CHILD (Parent) -->
+        <div id="screen-link-child" class="screen">
+            <button class="back-btn" onclick="switchScreen(0)">← Back</button>
+            <h2 class="text-2xl font-bold text-white mb-5">🔗 Link Child Account</h2>
+            <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-6 border-2 border-cyan-400 mb-5">
+                <p class="text-cyan-400 font-bold mb-4 text-sm">📱 Share this code with your child:</p>
+                <div class="code-display">
+                    <p>Unique Linking Code</p>
+                    <div class="code" id="display-code">---</div>
+                    <button class="copy-btn" onclick="copyCode()">📋 Copy Code</button>
+                </div>
+                <button onclick="generateNewCode()"
+                        class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold rounded-2xl mt-4">
+                    🔄 Generate New Code
+                </button>
+            </div>
+            <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-5 border-2 border-purple-400">
+                <p class="text-purple-400 font-bold mb-3 text-sm">👶 Linked Children:</p>
+                <div id="linked-children-list"></div>
+            </div>
+        </div>
+
+        <!-- REQUEST MONEY (Child) -->
+        <div id="screen-request-money" class="screen">
+            <button class="back-btn" onclick="switchScreen(0)">← Back</button>
+            <h2 class="text-2xl font-bold text-white mb-5">🙏 Request Money</h2>
+            <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-6 border-2 border-orange-400 mb-5">
+                <div class="form-group mb-4">
+                    <label class="bill-form-label" style="color:#fb923c;">AMOUNT (Rs.)</label>
+                    <input id="request-amount" type="number" step="0.01" placeholder="e.g. 500"
+                           class="bill-form-input" style="font-size:24px;font-weight:800;border-color:#fb923c;">
+                </div>
+                <div class="form-group mb-4">
+                    <label class="bill-form-label" style="color:#fb923c;">REASON</label>
+                    <input id="request-reason" type="text" placeholder="e.g. School supplies, books, movie…"
+                           class="bill-form-input">
+                </div>
+                <div class="form-group">
+                    <label class="bill-form-label" style="color:#fb923c;">CATEGORY</label>
+                    <select id="request-category" class="bill-form-input" style="border-color:#fb923c;">
+                        <option value="Education">📚 Education</option>
+                        <option value="Entertainment">🎮 Entertainment</option>
+                        <option value="Food">🍕 Food</option>
+                        <option value="Clothing">👕 Clothing</option>
+                        <option value="Other">📌 Other</option>
+                    </select>
+                </div>
+            </div>
+            <button onclick="submitMoneyRequest()"
+                    class="w-full py-4 bg-gradient-to-r from-orange-400 to-red-500 text-white font-bold text-base rounded-2xl hover:shadow-lg hover:shadow-orange-400/40">
+                Send Request • Await Approval ✓
+            </button>
+        </div>
+
+        <!-- CHILD PAY BILLS -->
+        <div id="screen-child-pay" class="screen">
+            <button class="back-btn" onclick="switchScreen(0)">← Back</button>
+            <h2 class="text-2xl font-bold text-white mb-2">💳 Pay Bills</h2>
+            <p class="text-slate-400 text-sm mb-4">Select a bill category, then enter your account details.</p>
+
+            <div class="bill-category-grid">
+                <button class="bill-cat-btn" onclick="selectChildBillCat('Electricity', '⚡', this)"><span class="emoji">⚡</span>Electricity</button>
+                <button class="bill-cat-btn" onclick="selectChildBillCat('Internet', '📡', this)"><span class="emoji">📡</span>Internet</button>
+                <button class="bill-cat-btn" onclick="selectChildBillCat('Water', '💧', this)"><span class="emoji">💧</span>Water</button>
+                <button class="bill-cat-btn" onclick="selectChildBillCat('Mobile', '📱', this)"><span class="emoji">📱</span>Mobile</button>
+                <button class="bill-cat-btn" onclick="selectChildBillCat('Hostel', '🏠', this)"><span class="emoji">🏠</span>Hostel</button>
+                <button class="bill-cat-btn" onclick="selectChildBillCat('School Fees', '🎓', this)"><span class="emoji">🎓</span>Fees</button>
+            </div>
+
+            <div id="bill-form-child" class="hidden">
+                <div class="bill-form child-form">
+                    <p id="child-bill-form-title" class="text-pink-400 font-bold text-base mb-4">⚡ Electricity Payment</p>
+                    <label class="bill-form-label" style="color:#f472b6;">CONSUMER / ACCOUNT NUMBER</label>
+                    <input id="child-bill-consumer-no" class="bill-form-input" type="tel" inputmode="numeric"
+                           placeholder="Enter account/consumer number"
+                           oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                    <label class="bill-form-label" style="color:#f472b6;">AMOUNT (Rs.)</label>
+                    <input id="child-bill-amount" class="bill-form-input" type="number" step="0.01" placeholder="Enter amount to pay">
+                    <label class="bill-form-label" style="color:#f472b6;">REMARKS (optional)</label>
+                    <input id="child-bill-remarks" class="bill-form-input" type="text" placeholder="e.g. March bill…">
+                    <button onclick="payChildBillForm()"
+                            class="w-full py-3 bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-pink-500/40 mt-2">
+                        Pay Now ✓
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /main-content -->
+
+    <div class="bottom-nav">
+        <div onclick="switchScreen(0)" class="nav-item active" id="nav-0">🏠<span>Home</span></div>
+        <div onclick="switchScreen(1)" class="nav-item" id="nav-1">💸<span>Send</span></div>
+        <div onclick="switchScreen(2)" class="nav-item" id="nav-2">📄<span>Pay</span></div>
+    </div>
+</div><!-- /app-container -->
+
+<!-- RECEIPT MODAL -->
+<div id="receipt-modal" class="receipt-modal">
+    <div class="receipt-content">
+        <div class="receipt-header"><h2>✓ Transaction Successful</h2></div>
+        <div id="receipt-details"></div>
+        <div class="receipt-buttons">
+            <button class="receipt-btn receipt-btn-close" onclick="closeReceipt()">Close</button>
+            <button class="receipt-btn receipt-btn-print" onclick="printReceipt()">🖨️ Print</button>
+        </div>
+    </div>
+</div>
+
+<!-- LINK CHILD MODAL -->
+<div id="link-child-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>🔗 Link to Parent</h2>
+            <p>Enter the code shown on your parent's account</p>
+        </div>
+        <input id="link-code-input" type="text" placeholder="e.g. ABC-DEF" class="app-input" style="margin:20px 0;" maxlength="7">
+        <p style="color:#64748b;font-size:12px;text-align:center;margin:0 0 4px;">Format: XXX-XXX</p>
+        <div class="modal-buttons">
+            <button class="modal-btn modal-btn-cancel" onclick="closeLinkModal()">Cancel</button>
+            <button class="modal-btn modal-btn-confirm" onclick="linkChildAccount()">Link Account</button>
+        </div>
+    </div>
+</div>
+
+<!-- DEPOSIT MODAL -->
+<!-- FIX 2: New deposit feature for both parent and child accounts -->
+<div id="deposit-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>💵 Deposit Money</h2>
+            <p>Add funds to your account</p>
+        </div>
+        <div class="deposit-input-wrap">
+            <span>Rs.</span>
+            <input id="deposit-amount" type="number" step="0.01" placeholder="0.00" inputmode="decimal">
+        </div>
+        <div class="deposit-presets">
+            <button class="deposit-preset" onclick="setDepositPreset(500)">Rs. 500</button>
+            <button class="deposit-preset" onclick="setDepositPreset(1000)">Rs. 1,000</button>
+            <button class="deposit-preset" onclick="setDepositPreset(5000)">Rs. 5,000</button>
+            <button class="deposit-preset" onclick="setDepositPreset(10000)">Rs. 10,000</button>
+            <button class="deposit-preset" onclick="setDepositPreset(25000)">Rs. 25,000</button>
+            <button class="deposit-preset" onclick="setDepositPreset(50000)">Rs. 50,000</button>
+        </div>
+        <div class="modal-buttons">
+            <button class="modal-btn modal-btn-cancel" onclick="closeDepositModal()">Cancel</button>
+            <button class="modal-btn modal-btn-confirm" style="background:linear-gradient(135deg,#10b981,#059669);" onclick="confirmDeposit()">Deposit ✓</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="hidden fixed bottom-6 left-1/2 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-sm font-bold px-7 py-3 rounded-full shadow-2xl z-[9999] border-2 border-emerald-400" style="transform:translateX(-50%);animation:toastPop 0.3s ease forwards;">
+    <span id="toast-text"></span>
+</div>
+
+<script>
+// ===================== STATE =====================
+let currentUser      = null;
+let userRole         = 'parent';
+let registerRole     = 'parent';
+let parentLinkCode   = null;
+let linkedParentUser = null;
+let linkedChildren   = [];
+let receipts         = {};
+let currentReceipt   = null;
+let notifications    = [];
+let childRequests    = [];          // FIX 5: start empty, no fake seed data
+
+// Per-user balances stored as { username: amount }
+// FIX 1: new accounts start with 0; no global shared balance
+let balances         = {};          // populated on login / registration
+
+// Per-user transaction lists { username: [...] }
+let userTransactions = {};          // FIX 5: no seed transactions
+
+// Bill category state
+let selectedBillCat      = '';
+let selectedChildBillCat = '';
+
+let database = { logins: [], transactions: [], registrations: [] };
+
+let users = [
+    { username: "pratik", password: "123456", fullname: "Pratik Sharma", email: "pratik@example.com", phone: "+977-9841234567", role: "parent" },
+    { username: "demo",   password: "demo",   fullname: "Demo User",     email: "demo@example.com",  phone: "+977-9845678901", role: "parent" }
+];
+
+// ===================== HELPERS =====================
+function fmt(num) { return parseFloat(parseFloat(num).toFixed(2)); }
+
+function balanceOf(username) {
+    return balances[username] !== undefined ? balances[username] : 0;
+}
+
+function setBalance(username, val) {
+    balances[username] = fmt(val);
+    saveDatabase();
+}
+
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-text').innerHTML = msg;
+    t.classList.remove('hidden');
+    clearTimeout(t._tid);
+    t._tid = setTimeout(() => t.classList.add('hidden'), 3000);
+}
+
+function playNotificationSound() {
+    try {
+        const ctx  = new (window.AudioContext || window.webkitAudioContext)();
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = 820; osc.type = 'sine';
+        gain.gain.setValueAtTime(0.25, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.45);
+        osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.45);
+    } catch(e) {}
+}
+
+function addNotification(text) {
+    notifications.unshift({ icon: "🔔", title: text, time: new Date().toLocaleTimeString() });
+    document.getElementById('notification-count').textContent = notifications.length;
+}
+
+// ===================== DB =====================
+function saveDatabase() {
+    try {
+        localStorage.setItem('epDB',       JSON.stringify(database));
+        localStorage.setItem('epUsers',    JSON.stringify(users));
+        localStorage.setItem('epBalances', JSON.stringify(balances));
+        localStorage.setItem('epTx',       JSON.stringify(userTransactions));
+    } catch(e) {}
+}
+
+function loadDatabase() {
+    try {
+        const db = localStorage.getItem('epDB');       if (db)  database          = JSON.parse(db);
+        const u  = localStorage.getItem('epUsers');    if (u)   users             = JSON.parse(u);
+        const b  = localStorage.getItem('epBalances'); if (b)   balances          = JSON.parse(b);
+        const tx = localStorage.getItem('epTx');       if (tx)  userTransactions   = JSON.parse(tx);
+    } catch(e) {}
+}
+
+function logLogin(username, role) {
+    database.logins.push({ username, role, loginTime: new Date().toLocaleString(), timestamp: Date.now() });
+    saveDatabase();
+}
+
+function recordTransaction(username, role, data) {
+    database.transactions.push({
+        username, role,
+        transactionType: data.type,
+        description: data.description || data.name,
+        amount: data.amount,
+        recipient: data.recipient || data.phone || '',
+        receiptId: data.receiptId || '',
+        timestamp: new Date().toLocaleString(),
+        dateTime: Date.now()
+    });
+    saveDatabase();
+}
+
+// ===================== PAGE SWITCHING =====================
+function switchToRegister() {
+    document.getElementById('login-page').classList.add('hidden');
+    document.getElementById('register-page').classList.remove('hidden');
+    clearRegisterForm();
+}
+function switchToLogin() {
+    document.getElementById('register-page').classList.add('hidden');
+    document.getElementById('login-page').classList.remove('hidden');
+    clearLoginForm();
+}
+function clearLoginForm() {
+    document.getElementById('login-username').value = '';
+    document.getElementById('login-password').value = '';
+}
+function clearRegisterForm() {
+    ['register-fullname','register-email','register-username','register-phone','register-password','register-confirm-password']
+        .forEach(id => document.getElementById(id).value = '');
+    clearErrors();
+}
+function clearErrors() {
+    ['fullname-error','email-error','username-error','phone-error','password-error','confirm-password-error']
+        .forEach(id => document.getElementById(id).textContent = '');
+}
+
+// ===================== ROLE SELECT =====================
+function selectRole(role, btn) {
+    userRole = role;
+    document.querySelectorAll('#login-page .role-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+function selectRegisterRole(role, btn) {
+    registerRole = role;
+    document.querySelectorAll('#register-page .role-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+// ===================== PASSWORD STRENGTH =====================
+function checkPasswordStrength() {
+    const pw = document.getElementById('register-password').value;
+    const el = document.getElementById('password-strength');
+    if (!pw) { el.style.display = 'none'; return; }
+    let cls = 'weak', msg = '❌ Weak Password';
+    if (pw.length >= 8 && /[A-Z]/.test(pw) && /[0-9]/.test(pw) && /[!@#$%^&*]/.test(pw)) { cls = 'strong'; msg = '✅ Strong Password'; }
+    else if (pw.length >= 6 && /[A-Z]/.test(pw) && /[0-9]/.test(pw)) { cls = 'medium'; msg = '⚠️ Medium Password'; }
+    el.className = `password-strength ${cls}`; el.textContent = msg; el.style.display = 'block';
+}
+
+// ===================== VALIDATION =====================
+const validateEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const validatePhone = p => /^\+977-?\d{9,10}$/.test(p);
+const validateUsername = u => u.length >= 3 && /^[a-zA-Z0-9_]+$/.test(u);
+
+// ===================== REGISTRATION =====================
+function registerUser() {
+    clearErrors();
+    const fullname        = document.getElementById('register-fullname').value.trim();
+    const email           = document.getElementById('register-email').value.trim();
+    const username        = document.getElementById('register-username').value.trim().toLowerCase();
+    const phone           = document.getElementById('register-phone').value.trim();
+    const password        = document.getElementById('register-password').value;
+    const confirmPassword = document.getElementById('register-confirm-password').value;
+    let ok = true;
+
+    if (fullname.length < 3) { document.getElementById('fullname-error').textContent = '❌ Min 3 characters required'; ok = false; }
+    if (!validateEmail(email)) { document.getElementById('email-error').textContent = '❌ Invalid email address'; ok = false; }
+    if (!validateUsername(username)) { document.getElementById('username-error').textContent = '❌ 3+ chars, letters/numbers/_ only'; ok = false; }
+    else if (users.find(u => u.username === username)) { document.getElementById('username-error').textContent = '❌ Username already taken'; ok = false; }
+    if (!validatePhone(phone)) { document.getElementById('phone-error').textContent = '❌ Use +977-98XXXXXXXXX'; ok = false; }
+    if (password.length < 6) { document.getElementById('password-error').textContent = '❌ Min 6 characters'; ok = false; }
+    if (password !== confirmPassword) { document.getElementById('confirm-password-error').textContent = '❌ Passwords do not match'; ok = false; }
+    if (!ok) return;
+
+    const newUser = { username, password, fullname, email, phone, role: registerRole, registeredDate: new Date().toLocaleString() };
+    users.push(newUser);
+
+    // FIX 1: New accounts always start with balance 0 — explicitly stored
+    if (balances[username] === undefined) balances[username] = 0;
+
+    database.registrations.push({ username, email, phone, role: registerRole, registeredDate: newUser.registeredDate, timestamp: Date.now() });
+    saveDatabase();
+    showToast(`✅ Account created! Welcome, ${fullname}. Please login.`);
+    playNotificationSound();
+    setTimeout(switchToLogin, 2000);
+}
+
+// ===================== LINKING =====================
+function generateLinkCode() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let c = '';
+    for (let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
+    return c.match(/.{3}/g).join('-');
+}
+function generateNewCode() {
+    parentLinkCode = generateLinkCode();
+    document.getElementById('display-code').textContent = parentLinkCode;
+    if (currentUser) {
+        localStorage.setItem('activeParentLinkCode',    parentLinkCode);
+        localStorage.setItem('activeParentUsername',    currentUser.username);
+    }
+    showToast('✅ New code generated!');
+    renderLinkedChildren();
+}
+function copyCode() {
+    if (!parentLinkCode) { showToast('❌ Generate a code first'); return; }
+    navigator.clipboard.writeText(parentLinkCode)
+        .then(() => showToast('📋 Code copied!'))
+        .catch(() => showToast('Code: ' + parentLinkCode));
+}
+function openLinkModal()  { document.getElementById('link-child-modal').classList.add('active'); }
+function closeLinkModal() {
+    document.getElementById('link-child-modal').classList.remove('active');
+    document.getElementById('link-code-input').value = '';
+}
+function linkChildAccount() {
+    const entered = document.getElementById('link-code-input').value.trim().toUpperCase();
+    if (!entered) { showToast('❌ Enter the code'); return; }
+    if (!/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(entered)) { showToast('❌ Format must be XXX-XXX'); return; }
+
+    const savedCode     = localStorage.getItem('activeParentLinkCode');
+    const savedParentUN = localStorage.getItem('activeParentUsername');
+
+    if (savedCode && entered === savedCode && savedParentUN) {
+        const parentUser = users.find(u => u.username === savedParentUN);
+        if (!parentUser) { showToast('❌ Parent account not found'); return; }
+        if (linkedParentUser && linkedParentUser.username === savedParentUN) { showToast('⚠️ Already linked!'); return; }
+        linkedParentUser = parentUser;
+        showToast(`✅ Linked to ${parentUser.fullname}'s account!`);
+        playNotificationSound();
+        addNotification(`🔗 Linked to parent: ${parentUser.fullname}`);
+        closeLinkModal();
+        renderDashboard();
+    } else {
+        showToast('❌ Invalid code. Ask your parent to share their current code.');
+    }
+}
+function renderLinkedChildren() {
+    const c = document.getElementById('linked-children-list');
+    if (!c) return;
+    if (!linkedChildren.length) { c.innerHTML = '<p class="text-slate-400 text-sm">No children linked yet</p>'; return; }
+    c.innerHTML = linkedChildren.map(ch => `
+        <div class="linked-child-card">
+            <div><p class="text-purple-400 font-bold text-sm">👶 ${ch.username}</p><p class="text-xs text-slate-400">Linked via code</p></div>
+            <button onclick="unlinkChild('${ch.username}')" class="bg-red-600 text-white text-xs px-3 py-1 rounded-full font-bold">Unlink</button>
+        </div>`).join('');
+}
+function unlinkChild(username) {
+    linkedChildren = linkedChildren.filter(c => c.username !== username);
+    showToast(`✅ ${username} unlinked`);
+    renderLinkedChildren();
+}
+
+// ===================== LOGIN / LOGOUT =====================
+function loginUser() {
+    const username = document.getElementById('login-username').value.trim().toLowerCase();
+    const password = document.getElementById('login-password').value.trim();
+    if (!username || !password) { showToast('❌ Enter username and password'); return; }
+
+    const user = users.find(u => u.username === username && u.password === password);
+    if (!user) { showToast('❌ Invalid credentials'); return; }
+
+    currentUser = { ...user, role: userRole };
+    document.getElementById('login-page').classList.add('hidden');
+    document.getElementById('app-container').classList.remove('hidden');
+    document.getElementById('top-username').textContent = username;
+    document.getElementById('home-username').textContent = username;
+
+    // FIX 1: Ensure balance entry exists for every user on login
+    if (balances[username] === undefined) balances[username] = 0;
+
+    // FIX 5: Ensure transaction list exists but do NOT seed fake data
+    if (!userTransactions[username]) userTransactions[username] = [];
+
+    logLogin(username, userRole);
+
+    if (userRole === 'parent') {
+        if (!parentLinkCode) generateNewCode();
+        localStorage.setItem('activeParentLinkCode', parentLinkCode);
+        localStorage.setItem('activeParentUsername',  username);
+    }
+
+    renderDashboard();
+    renderHomeTransactions();
+    setActionButtons();
+    showToast(`✅ Welcome, ${user.fullname}!`);
+}
+
+function logoutUser() {
+    if (!confirm('Logout?')) return;
+    currentUser = null;
+    linkedParentUser = null;
+    selectedBillCat = '';
+    selectedChildBillCat = '';
+    document.getElementById('app-container').classList.add('hidden');
+    document.getElementById('login-page').classList.remove('hidden');
+    clearLoginForm();
+    userRole = 'parent';
+    notifications = [];
+    document.getElementById('notification-count').textContent = '0';
+    // Reset role selector UI
+    document.querySelectorAll('#login-page .role-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+    showToast('✅ Logged out');
+}
+
+// ===================== DASHBOARD =====================
+function renderDashboard() {
+    const badge   = document.getElementById('role-badge');
+    const accsec  = document.getElementById('account-section');
+    const balDisp = document.getElementById('total-balance');
+    const bal     = balanceOf(currentUser.username);
+    const balInt  = Math.floor(bal);
+    const balDec  = Math.round((bal - balInt) * 100).toString().padStart(2, '0');
+
+    if (userRole === 'parent') {
+        badge.innerHTML = '<div class="bg-gradient-to-r from-purple-600 to-blue-600 px-3 py-1 rounded-full text-white font-bold text-xs">👨‍👩‍👧 Parent</div>';
+        balDisp.innerHTML = `Rs. ${balInt.toLocaleString()}<span class="text-2xl text-cyan-300">.${balDec}</span>`;
+        accsec.innerHTML = `
+            <div class="bg-gradient-to-br from-cyan-600 to-blue-600 p-5 rounded-2xl border-2 border-cyan-400 col-span-2">
+                <p class="text-xs text-cyan-200 font-bold">Available Balance</p>
+                <p class="text-3xl font-bold text-white mt-2">Rs. ${balInt.toLocaleString()}.${balDec}</p>
+                <p class="text-xs text-cyan-200 mt-3">Account Status: ✅ Active</p>
+            </div>`;
+    } else {
+        badge.innerHTML = '<div class="bg-gradient-to-r from-pink-600 to-rose-600 px-3 py-1 rounded-full text-white font-bold text-xs">👶 Child</div>';
+        balDisp.innerHTML = `Rs. ${balInt.toLocaleString()}<span class="text-2xl text-cyan-300">.${balDec}</span>`;
+        const parentStatus = linkedParentUser
+            ? `<span class="text-green-400">✓ ${linkedParentUser.fullname}</span>`
+            : `<span class="text-red-400">✕ Not linked</span>`;
+        accsec.innerHTML = `
+            <div class="bg-gradient-to-br from-cyan-600 to-blue-600 p-5 rounded-2xl border-2 border-cyan-400">
+                <p class="text-xs text-cyan-200 font-bold">My Balance</p>
+                <p class="text-2xl font-bold text-white mt-2">Rs. ${balInt.toLocaleString()}.${balDec}</p>
+            </div>
+            <div class="bg-gradient-to-br from-yellow-600 to-orange-600 p-5 rounded-2xl border-2 border-yellow-400">
+                <p class="text-xs text-yellow-200 font-bold">Parent Link</p>
+                <p class="text-sm font-bold text-white mt-2">${parentStatus}</p>
+            </div>`;
+    }
+}
+
+// ===================== ACTION BUTTONS =====================
+function setActionButtons() {
+    const c = document.getElementById('action-buttons');
+    // FIX 2: Deposit button present for both roles
+    if (userRole === 'parent') {
+        c.innerHTML = `
+            <button onclick="openDepositModal()" class="bg-gradient-to-br from-green-600 to-emerald-600 p-5 rounded-2xl border-2 border-green-400 text-white font-bold text-center hover:scale-105 text-sm">💵<br>Deposit</button>
+            <button onclick="switchToScreen('send')" class="bg-gradient-to-br from-cyan-600 to-blue-600 p-5 rounded-2xl border-2 border-cyan-400 text-white font-bold text-center hover:scale-105 text-sm">💸<br>Send Money</button>
+            <button onclick="switchToScreen('requests')" class="bg-gradient-to-br from-purple-600 to-pink-600 p-5 rounded-2xl border-2 border-purple-400 text-white font-bold text-center hover:scale-105 text-sm">👶<br>Children</button>
+            <button onclick="switchToScreen('link-child')" class="bg-gradient-to-br from-yellow-600 to-orange-600 p-5 rounded-2xl border-2 border-yellow-400 text-white font-bold text-center hover:scale-105 text-sm">🔗<br>Link Child</button>`;
+    } else {
+        c.innerHTML = `
+            <button onclick="openDepositModal()" class="bg-gradient-to-br from-green-600 to-emerald-600 p-5 rounded-2xl border-2 border-green-400 text-white font-bold text-center hover:scale-105 text-sm">💵<br>Deposit</button>
+            <button onclick="openLinkModal()" class="bg-gradient-to-br from-cyan-600 to-blue-600 p-5 rounded-2xl border-2 border-cyan-400 text-white font-bold text-center hover:scale-105 text-sm">🔗<br>Link Parent</button>
+            <button onclick="switchToScreen('request-money')" class="bg-gradient-to-br from-orange-600 to-red-600 p-5 rounded-2xl border-2 border-orange-400 text-white font-bold text-center hover:scale-105 text-sm">🙏<br>Request</button>
+            <button onclick="switchToScreen('history')" class="bg-gradient-to-br from-emerald-600 to-teal-600 p-5 rounded-2xl border-2 border-emerald-400 text-white font-bold text-center hover:scale-105 text-sm">📋<br>History</button>`;
+    }
+}
+
+// ===================== DEPOSIT (FIX 2) =====================
+function openDepositModal() {
+    document.getElementById('deposit-amount').value = '';
+    document.getElementById('deposit-modal').classList.add('active');
+}
+function closeDepositModal() {
+    document.getElementById('deposit-modal').classList.remove('active');
+}
+function setDepositPreset(val) {
+    document.getElementById('deposit-amount').value = val;
+}
+function confirmDeposit() {
+    const amount = parseFloat(document.getElementById('deposit-amount').value);
+    if (!amount || isNaN(amount) || amount <= 0) { showToast('❌ Enter a valid amount'); return; }
+    if (amount > 10000000) { showToast('❌ Maximum deposit is Rs. 1,00,00,000'); return; }
+
+    const newBal = fmt(balanceOf(currentUser.username) + amount);
+    setBalance(currentUser.username, newBal);
+
+    // Record transaction
+    const data = {
+        icon: "💵", name: "Cash Deposit", phone: "Self Deposit",
+        amount, time: "Just now", type: "credit",
+        recipient: currentUser.username, description: "Account Deposit"
+    };
+    const receiptId = createReceipt(data);
+    data.receiptId = receiptId;
+    if (!userTransactions[currentUser.username]) userTransactions[currentUser.username] = [];
+    userTransactions[currentUser.username].unshift(data);
+    recordTransaction(currentUser.username, userRole, { ...data, receiptId });
+
+    closeDepositModal();
+    renderDashboard();
+    renderHomeTransactions();
+    showToast(`✅ Rs. ${amount.toFixed(2)} deposited successfully!`);
+    playNotificationSound();
+    addNotification(`💵 Deposited Rs. ${amount.toFixed(2)} to your account`);
+    setTimeout(() => showReceipt(receiptId), 400);
+}
+
+// ===================== SEND MONEY =====================
+function selectSendType(type, el) {
+    document.querySelectorAll('.send-option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    const label = document.getElementById('send-field-label');
+    const inp   = document.getElementById('send-to');
+    if (type === 'phone') {
+        label.textContent = 'RECIPIENT PHONE NUMBER';
+        inp.placeholder   = 'Enter phone number (digits only)';
+        inp.setAttribute('inputmode', 'numeric');
+    } else {
+        label.textContent = 'BANK ACCOUNT NUMBER';
+        inp.placeholder   = 'Enter bank account number (digits only)';
+        inp.setAttribute('inputmode', 'numeric');
+    }
+    inp.value = '';
+}
+
+function sendMoney() {
+    const amount    = parseFloat(document.getElementById('send-amount').value);
+    const recipient = document.getElementById('send-to').value.trim();
+
+    if (!recipient)                  { showToast('❌ Enter recipient number'); return; }
+    if (!/^\d+$/.test(recipient))    { showToast('❌ Numbers only in recipient field'); return; }
+    if (!amount || isNaN(amount) || amount <= 0) { showToast('❌ Enter a valid amount'); return; }
+    if (balanceOf(currentUser.username) < amount) { showToast('❌ Insufficient balance'); return; }
+
+    setBalance(currentUser.username, balanceOf(currentUser.username) - amount);
+
+    const data = {
+        icon: "💸", name: "Sent Money", phone: recipient, amount,
+        time: "Just now", type: "debit", recipient, description: "Money Transfer"
+    };
+    const receiptId = createReceipt(data);
+    data.receiptId = receiptId;
+    if (!userTransactions[currentUser.username]) userTransactions[currentUser.username] = [];
+    userTransactions[currentUser.username].unshift(data);
+    recordTransaction(currentUser.username, userRole, { ...data, receiptId });
+
+    renderDashboard(); renderHomeTransactions();
+    showToast(`✅ Rs. ${amount.toFixed(2)} sent to ${recipient}!`);
+    addNotification(`💸 Sent Rs. ${amount.toFixed(2)} to ${recipient}`);
+    document.getElementById('send-amount').value = '1000';
+    document.getElementById('send-to').value = '';
+    setTimeout(() => showReceipt(receiptId), 500);
+}
+
+// ===================== PARENT BILL PAYMENT (FIX 4) =====================
+function selectBillCat(name, emoji, btn) {
+    selectedBillCat = name;
+    document.querySelectorAll('#screen-pay .bill-cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('bill-form-parent').classList.remove('hidden');
+    document.getElementById('bill-form-title').textContent = `${emoji} ${name} Payment`;
+    document.getElementById('bill-consumer-no').value = '';
+    document.getElementById('bill-amount').value = '';
+    document.getElementById('bill-remarks').value = '';
+}
+
+function payBillForm() {
+    const consumerNo = document.getElementById('bill-consumer-no').value.trim();
+    const amount     = parseFloat(document.getElementById('bill-amount').value);
+    const remarks    = document.getElementById('bill-remarks').value.trim();
+
+    if (!selectedBillCat)              { showToast('❌ Select a bill category first'); return; }
+    if (!consumerNo)                   { showToast('❌ Enter consumer / account number'); return; }
+    if (!amount || isNaN(amount) || amount <= 0) { showToast('❌ Enter a valid amount'); return; }
+    if (balanceOf(currentUser.username) < amount) { showToast('❌ Insufficient balance'); return; }
+
+    setBalance(currentUser.username, balanceOf(currentUser.username) - amount);
+
+    const billLabel = `${selectedBillCat} Bill`;
+    const data = {
+        icon: "📄", name: billLabel, phone: consumerNo, amount,
+        time: "Just now", type: "debit",
+        recipient: consumerNo,
+        description: remarks ? `${billLabel} - ${remarks}` : billLabel
+    };
+    const receiptId = createReceipt(data);
+    data.receiptId = receiptId;
+    if (!userTransactions[currentUser.username]) userTransactions[currentUser.username] = [];
+    userTransactions[currentUser.username].unshift(data);
+    recordTransaction(currentUser.username, userRole, { ...data, receiptId });
+
+    renderDashboard();
+    showToast(`✅ ${billLabel} paid! Rs. ${amount.toFixed(2)}`);
+    addNotification(`📄 ${billLabel} Rs. ${amount.toFixed(2)} — Acc: ${consumerNo}`);
+
+    // Reset form
+    document.getElementById('bill-consumer-no').value = '';
+    document.getElementById('bill-amount').value = '';
+    document.getElementById('bill-remarks').value = '';
+    document.getElementById('bill-form-parent').classList.add('hidden');
+    document.querySelectorAll('#screen-pay .bill-cat-btn').forEach(b => b.classList.remove('active'));
+    selectedBillCat = '';
+    setTimeout(() => showReceipt(receiptId), 500);
+}
+
+// ===================== CHILD BILL PAYMENT (FIX 4) =====================
+function selectChildBillCat(name, emoji, btn) {
+    selectedChildBillCat = name;
+    document.querySelectorAll('#screen-child-pay .bill-cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('bill-form-child').classList.remove('hidden');
+    document.getElementById('child-bill-form-title').textContent = `${emoji} ${name} Payment`;
+    document.getElementById('child-bill-consumer-no').value = '';
+    document.getElementById('child-bill-amount').value = '';
+    document.getElementById('child-bill-remarks').value = '';
+}
+
+function payChildBillForm() {
+    const consumerNo = document.getElementById('child-bill-consumer-no').value.trim();
+    const amount     = parseFloat(document.getElementById('child-bill-amount').value);
+    const remarks    = document.getElementById('child-bill-remarks').value.trim();
+
+    if (!selectedChildBillCat)         { showToast('❌ Select a bill category first'); return; }
+    if (!consumerNo)                   { showToast('❌ Enter consumer / account number'); return; }
+    if (!amount || isNaN(amount) || amount <= 0) { showToast('❌ Enter a valid amount'); return; }
+    if (balanceOf(currentUser.username) < amount) {
+        showToast('❌ Insufficient balance. Request money from parent first.'); return;
+    }
+
+    setBalance(currentUser.username, balanceOf(currentUser.username) - amount);
+
+    const billLabel = `${selectedChildBillCat} Bill`;
+    const data = {
+        icon: "💳", name: billLabel, phone: consumerNo, amount,
+        time: "Just now", type: "debit",
+        recipient: consumerNo,
+        description: remarks ? `${billLabel} - ${remarks}` : billLabel
+    };
+    const receiptId = createReceipt(data);
+    data.receiptId = receiptId;
+    if (!userTransactions[currentUser.username]) userTransactions[currentUser.username] = [];
+    userTransactions[currentUser.username].unshift(data);
+    recordTransaction(currentUser.username, 'child', { ...data, receiptId });
+
+    renderDashboard();
+    showToast(`✅ ${billLabel} paid! Rs. ${amount.toFixed(2)}`);
+    addNotification(`💳 ${billLabel} Rs. ${amount.toFixed(2)} — Acc: ${consumerNo}`);
+
+    document.getElementById('child-bill-consumer-no').value = '';
+    document.getElementById('child-bill-amount').value = '';
+    document.getElementById('child-bill-remarks').value = '';
+    document.getElementById('bill-form-child').classList.add('hidden');
+    document.querySelectorAll('#screen-child-pay .bill-cat-btn').forEach(b => b.classList.remove('active'));
+    selectedChildBillCat = '';
+    setTimeout(() => showReceipt(receiptId), 500);
+}
+
+// ===================== CHILD REQUEST MONEY =====================
+function submitMoneyRequest() {
+    const amount   = parseFloat(document.getElementById('request-amount').value);
+    const reason   = document.getElementById('request-reason').value.trim();
+    const category = document.getElementById('request-category').value;
+
+    if (!amount || isNaN(amount) || amount <= 0) { showToast('❌ Enter a valid amount'); return; }
+    if (!reason) { showToast('❌ Please enter a reason'); return; }
+    if (!linkedParentUser) { showToast('❌ Link to a parent account first'); return; }
+
+    const req = {
+        icon: "👶",
+        name: currentUser.fullname || currentUser.username,
+        username: currentUser.username,
+        amount, reason, category,
+        date: "Just now",
+        requestTime: new Date().toLocaleTimeString()
+    };
+    childRequests.push(req);
+    try {
+        const stored = JSON.parse(localStorage.getItem('epChildReqs') || '[]');
+        stored.push(req);
+        localStorage.setItem('epChildReqs', JSON.stringify(stored));
+    } catch(e) {}
+
+    showToast(`✅ Request of Rs. ${amount.toFixed(2)} sent to ${linkedParentUser.fullname}!`);
+    playNotificationSound();
+    addNotification(`🙏 Request sent: Rs. ${amount.toFixed(2)} for ${reason}`);
+    document.getElementById('request-amount').value = '';
+    document.getElementById('request-reason').value = '';
+}
+
+// ===================== TRANSACTIONS RENDER =====================
+function renderHomeTransactions() {
+    const c = document.getElementById('home-transactions');
+    c.innerHTML = '';
+    const list = (userTransactions[currentUser.username] || []).slice(0, 4);
+    // FIX 5: if no real transactions, show empty state
+    if (!list.length) {
+        c.innerHTML = '<p class="text-slate-500 text-sm text-center py-6">No transactions yet. Deposit or send money to get started.</p>';
+        return;
+    }
+    list.forEach(t => {
+        const d = document.createElement('div');
+        d.className = `transaction-item ${t.type}`;
+        if (t.receiptId) d.onclick = () => showReceipt(t.receiptId);
+        d.innerHTML = `
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">${t.icon}</span>
+                <div class="transaction-info"><p>${t.name}</p><p>${t.phone}</p></div>
+            </div>
+            <p class="transaction-amount ${t.type}">${t.type === 'credit' ? '+' : '-'} Rs. ${parseFloat(t.amount).toFixed(2)}</p>`;
+        c.appendChild(d);
+    });
+}
+
+function renderFullHistory() {
+    const c = document.getElementById('full-history');
+    c.innerHTML = '';
+    const list = userTransactions[currentUser.username] || [];
+    // FIX 5: clean empty state
+    if (!list.length) {
+        c.innerHTML = '<p class="text-slate-500 text-sm text-center py-10">No transactions yet.</p>';
+        return;
+    }
+    list.forEach(t => {
+        const d = document.createElement('div');
+        d.className = `transaction-item ${t.type}`;
+        if (t.receiptId) d.onclick = () => showReceipt(t.receiptId);
+        d.innerHTML = `
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">${t.icon}</span>
+                <div class="transaction-info"><p>${t.name}</p><p>${t.phone}</p></div>
+            </div>
+            <div class="text-right">
+                <p class="transaction-amount ${t.type}">${t.type === 'credit' ? '+' : '-'} Rs. ${parseFloat(t.amount).toFixed(2)}</p>
+                <p class="text-xs text-slate-500 mt-1">${t.time || ''} • tap for receipt</p>
+            </div>`;
+        c.appendChild(d);
+    });
+}
+
+// ===================== RECEIPTS =====================
+function createReceipt(data) {
+    const id = 'RCP' + Date.now() + Math.floor(Math.random()*1000);
+    receipts[id] = { id, timestamp: new Date().toLocaleString(), user: currentUser.username, ...data };
+    return id;
+}
+function showReceipt(id) {
+    currentReceipt = receipts[id];
+    if (!currentReceipt) return;
+    document.getElementById('receipt-details').innerHTML = `
+        <div class="receipt-row"><span>Receipt ID</span><strong>#${currentReceipt.id.slice(-8)}</strong></div>
+        <div class="receipt-row"><span>Date & Time</span><strong>${currentReceipt.timestamp}</strong></div>
+        <div class="receipt-row"><span>Account</span><strong>${currentReceipt.user}</strong></div>
+        <div class="receipt-row"><span>To / Account No.</span><strong>${currentReceipt.recipient || currentReceipt.name}</strong></div>
+        <div class="receipt-row"><span>Description</span><strong>${currentReceipt.description || '-'}</strong></div>
+        <div class="receipt-total"><span style="color:#94a3b8;">Amount</span><strong>Rs. ${parseFloat(currentReceipt.amount).toFixed(2)}</strong></div>`;
+    document.getElementById('receipt-modal').classList.add('active');
+}
+function closeReceipt() {
+    document.getElementById('receipt-modal').classList.remove('active');
+    currentReceipt = null;
+}
+function printReceipt() {
+    if (!currentReceipt) return;
+    const w = window.open('', '', 'width=580,height=420');
+    w.document.write(`<html><head><title>Easy Pay Receipt</title><style>body{font-family:Arial;padding:36px;background:#fff}.header{text-align:center;margin-bottom:20px;color:#0891b2}.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:14px}.total{font-weight:bold;font-size:17px;margin-top:12px;background:#f0fdf4;padding:12px;border-radius:8px;display:flex;justify-content:space-between}</style></head><body>
+        <div class="header"><h2>✓ Easy Pay — Transaction Receipt</h2></div>
+        <div class="row"><span>Receipt ID</span><strong>#${currentReceipt.id.slice(-8)}</strong></div>
+        <div class="row"><span>Date</span><strong>${currentReceipt.timestamp}</strong></div>
+        <div class="row"><span>Account</span><strong>${currentReceipt.user}</strong></div>
+        <div class="row"><span>To / Acc. No.</span><strong>${currentReceipt.recipient || currentReceipt.name}</strong></div>
+        <div class="row"><span>Description</span><strong>${currentReceipt.description || '-'}</strong></div>
+        <div class="total"><span>Total Amount</span><strong>Rs. ${parseFloat(currentReceipt.amount).toFixed(2)}</strong></div>
+        <p style="text-align:center;margin-top:28px;color:#94a3b8;font-size:12px">Thank you for using Easy Pay</p>
+    </body></html>`);
+    w.document.close(); w.print();
+}
+
+// ===================== NOTIFICATIONS =====================
+function openNotifications() { switchToScreen('notifications'); }
+function renderNotifications() {
+    const c = document.getElementById('notifications-list');
+    c.innerHTML = '';
+    if (!notifications.length) { c.innerHTML = '<p class="text-slate-500 text-sm text-center py-8">No notifications yet</p>'; return; }
+    notifications.forEach(n => {
+        const d = document.createElement('div');
+        d.className = "bg-gradient-to-r from-slate-800 to-slate-900 rounded-xl px-5 py-4 border border-cyan-400/20 hover:border-cyan-400/60 mb-2";
+        d.innerHTML = `<div class="flex items-start gap-3"><span class="text-2xl">${n.icon}</span><div><p class="font-bold text-cyan-400 text-sm">${n.title}</p><p class="text-xs text-slate-500 mt-1">${n.time}</p></div></div>`;
+        c.appendChild(d);
+    });
+}
+
+// ===================== CHILDREN REQUESTS =====================
+function renderChildrenRequests() {
+    // Merge stored requests from child sessions
+    try {
+        const stored = JSON.parse(localStorage.getItem('epChildReqs') || '[]');
+        stored.forEach(sr => {
+            if (!childRequests.find(r => r.username === sr.username && r.reason === sr.reason && r.amount === sr.amount))
+                childRequests.push(sr);
+        });
+    } catch(e) {}
+
+    const c = document.getElementById('requests-list');
+    c.innerHTML = '';
+    if (!childRequests.length) { c.innerHTML = '<p class="text-slate-500 text-sm text-center py-8">No pending requests</p>'; return; }
+    childRequests.forEach((req, i) => {
+        const d = document.createElement('div');
+        d.className = "bg-gradient-to-r from-slate-800 to-slate-900 rounded-xl px-5 py-4 border border-cyan-400/20 hover:border-cyan-400/60 mb-3";
+        d.innerHTML = `
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 flex-1">
+                    <span class="text-2xl">${req.icon}</span>
+                    <div>
+                        <p class="font-bold text-cyan-400 text-sm">${req.name}</p>
+                        <p class="text-xs text-slate-400">${req.reason} · ${req.category || ''}</p>
+                        <p class="text-xs text-slate-500">${req.date} ${req.requestTime || ''}</p>
+                    </div>
+                </div>
+                <div class="text-right mr-3">
+                    <p class="font-bold text-white">Rs. ${parseFloat(req.amount).toFixed(2)}</p>
+                </div>
+                <div class="flex gap-2 flex-shrink-0">
+                    <button onclick="approveRequest(${i})" class="bg-emerald-600 text-white px-3 py-2 rounded-lg font-bold text-xs hover:bg-emerald-500">✓ OK</button>
+                    <button onclick="rejectRequest(${i})"  class="bg-red-600 text-white px-3 py-2 rounded-lg font-bold text-xs hover:bg-red-500">✕</button>
+                </div>
+            </div>`;
+        c.appendChild(d);
+    });
+}
+
+function approveRequest(index) {
+    const req    = childRequests[index];
+    const amount = parseFloat(req.amount);
+    const parentBal = balanceOf(currentUser.username);
+
+    if (parentBal < amount) { showToast('❌ Insufficient balance'); return; }
+
+    setBalance(currentUser.username, parentBal - amount);
+    setBalance(req.username, balanceOf(req.username) + amount);
+
+    // Parent debit
+    const pData = { icon: "🙏", name: `Sent to ${req.name}`, phone: req.username, amount, time: "Just now", type: "debit", recipient: req.name, description: `Approved: ${req.reason}` };
+    const pRid = createReceipt(pData); pData.receiptId = pRid;
+    if (!userTransactions[currentUser.username]) userTransactions[currentUser.username] = [];
+    userTransactions[currentUser.username].unshift(pData);
+    recordTransaction(currentUser.username, 'parent', { ...pData, receiptId: pRid });
+
+    // Child credit
+    const cData = { icon: "💰", name: "Received from Parent", phone: currentUser.username, amount, time: "Just now", type: "credit", recipient: req.username, description: `Approved: ${req.reason}` };
+    const cRid = createReceipt(cData); cData.receiptId = cRid;
+    if (!userTransactions[req.username]) userTransactions[req.username] = [];
+    userTransactions[req.username].unshift(cData);
+    recordTransaction(req.username, 'child', { ...cData, receiptId: cRid });
+
+    showToast(`✅ Rs. ${amount.toFixed(2)} approved for ${req.name}!`);
+    playNotificationSound();
+    childRequests.splice(index, 1);
+    try { localStorage.setItem('epChildReqs', JSON.stringify(childRequests)); } catch(e) {}
+    renderChildrenRequests();
+    renderDashboard();
+    renderHomeTransactions();
+    addNotification(`✅ Approved Rs. ${amount.toFixed(2)} for ${req.name}`);
+    saveDatabase();
+}
+
+function rejectRequest(index) {
+    const req = childRequests[index];
+    showToast(`❌ Rejected request from ${req.name}`);
+    childRequests.splice(index, 1);
+    try { localStorage.setItem('epChildReqs', JSON.stringify(childRequests)); } catch(e) {}
+    renderChildrenRequests();
+    addNotification(`❌ Rejected Rs. ${parseFloat(req.amount).toFixed(2)} from ${req.name}`);
+    saveDatabase();
+}
+
+// ===================== SCREEN SWITCHING =====================
+function switchScreen(n) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const ids = ['screen-home','screen-send','screen-child-pay'];
+    // Parent nav tab 2 goes to parent pay bills
+    const screenId = (n === 2 && userRole === 'parent') ? 'screen-pay' : ids[n];
+    document.getElementById(screenId).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+    document.getElementById('nav-' + n).classList.add('active');
+    if (n === 0) { renderHomeTransactions(); renderDashboard(); }
+}
+
+function switchToScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+    if (name === 'history')        renderFullHistory();
+    if (name === 'notifications')  renderNotifications();
+    if (name === 'requests')       renderChildrenRequests();
+    if (name === 'link-child')     renderLinkedChildren();
+}
+
+// ===================== EXPORT =====================
+function exportToExcel() {
+    const wb = XLSX.utils.book_new();
+    const ws0 = XLSX.utils.json_to_sheet(database.registrations.map(r => ({ Username: r.username, Email: r.email, Phone: r.phone, Role: r.role, Registered: r.registeredDate })));
+    XLSX.utils.book_append_sheet(wb, ws0, 'Registrations');
+    const ws1 = XLSX.utils.json_to_sheet(database.logins.map(l => ({ Username: l.username, Role: l.role, LoginTime: l.loginTime })));
+    XLSX.utils.book_append_sheet(wb, ws1, 'Logins');
+    const ws2 = XLSX.utils.json_to_sheet(database.transactions.map(t => ({
+        Username: t.username, Role: t.role, Type: t.transactionType.toUpperCase(),
+        Description: t.description, 'Amount(Rs.)': parseFloat(t.amount).toFixed(2),
+        Recipient: t.recipient, ReceiptID: t.receiptId, Timestamp: t.timestamp
+    })));
+    XLSX.utils.book_append_sheet(wb, ws2, 'Transactions');
+    XLSX.writeFile(wb, `EasyPay_${new Date().toLocaleDateString()}.xlsx`);
+    showToast('✅ Exported to Excel!');
+}
+
+// ===================== INIT =====================
+window.onload = () => {
+    loadDatabase();
+    showToast('👋 Welcome to Easy Pay!');
+};
+</script>
+</body>
+</html>
